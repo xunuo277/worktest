@@ -1,20 +1,20 @@
 from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
 
+from utils.file.file import File
+
 
 class GlobalState(BaseModel):
     """全局状态定义"""
-    sales_description: str = Field(..., description="渠道销售数据描述文本")
+    excel_file: File = Field(..., description="渠道销售数据Excel文件")
+    data_text: str = Field(default="", description="Excel解析出的渠道销售数据表格文本")
     analysis_json: dict = Field(default={}, description="异常渠道分析结果JSON")
     result_table: str = Field(default="", description="异常渠道分析结果Markdown表格")
 
 
 class GraphInput(BaseModel):
     """工作流的输入"""
-    sales_description: str = Field(
-        ...,
-        description="渠道销售数据描述文本，包含各渠道费用率及环比波动信息",
-    )
+    excel_file: File = Field(..., description="渠道销售数据Excel文件（xlsx/xls/csv）")
 
 
 class GraphOutput(BaseModel):
@@ -23,9 +23,19 @@ class GraphOutput(BaseModel):
     analysis_json: dict = Field(..., description="异常渠道分析结果结构化JSON")
 
 
+class ReadExcelInput(BaseModel):
+    """Excel读取节点的输入"""
+    excel_file: File = Field(..., description="渠道销售数据Excel文件")
+
+
+class ReadExcelOutput(BaseModel):
+    """Excel读取节点的输出"""
+    data_text: str = Field(..., description="Excel解析出的渠道销售数据表格文本")
+
+
 class AnalyzeAnomalyInput(BaseModel):
     """渠道异常分析节点的输入"""
-    sales_description: str = Field(..., description="渠道销售数据描述文本")
+    data_text: str = Field(..., description="Excel解析出的渠道销售数据表格文本")
 
 
 class AnalyzeAnomalyOutput(BaseModel):

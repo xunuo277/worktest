@@ -75,7 +75,7 @@ def analyze_anomaly_node(
     up = _cfg.get("up", "")
 
     up_tpl = Template(up)
-    user_prompt = up_tpl.render({"sales_description": state.sales_description})
+    user_prompt = up_tpl.render({"data_text": state.data_text})
 
     client = LLMClient(ctx=ctx)
     messages = [
