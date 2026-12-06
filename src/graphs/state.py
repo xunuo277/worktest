@@ -1,4 +1,5 @@
-from typing import Dict, List, Optional
+from typing import Any, Dict
+
 from pydantic import BaseModel, Field
 
 from utils.file.file import File
@@ -8,7 +9,10 @@ class GlobalState(BaseModel):
     """全局状态定义"""
     excel_file: File = Field(..., description="渠道销售数据Excel文件")
     data_text: str = Field(default="", description="Excel解析出的渠道销售数据表格文本")
-    analysis_json: dict = Field(default={}, description="异常渠道分析结果JSON")
+    # 可变默认值必须用 default_factory，否则多个实例会共享同一个 dict
+    analysis_json: Dict[str, Any] = Field(
+        default_factory=dict, description="异常渠道分析结果JSON"
+    )
     result_table: str = Field(default="", description="异常渠道分析结果Markdown表格")
 
 
@@ -20,7 +24,7 @@ class GraphInput(BaseModel):
 class GraphOutput(BaseModel):
     """工作流的输出"""
     result_table: str = Field(..., description="异常渠道分析结果表格（Markdown）")
-    analysis_json: dict = Field(..., description="异常渠道分析结果结构化JSON")
+    analysis_json: Dict[str, Any] = Field(..., description="异常渠道分析结果结构化JSON")
 
 
 class ReadExcelInput(BaseModel):
@@ -40,7 +44,7 @@ class AnalyzeAnomalyInput(BaseModel):
 
 class AnalyzeAnomalyOutput(BaseModel):
     """渠道异常分析节点的输出"""
-    analysis_json: dict = Field(
+    analysis_json: Dict[str, Any] = Field(
         ...,
         description=(
             "异常渠道分析结果JSON，结构为{'channels': ["
@@ -52,7 +56,7 @@ class AnalyzeAnomalyOutput(BaseModel):
 
 class FormatTableInput(BaseModel):
     """表格格式化节点的输入"""
-    analysis_json: dict = Field(..., description="异常渠道分析结果JSON")
+    analysis_json: Dict[str, Any] = Field(..., description="异常渠道分析结果JSON")
 
 
 class FormatTableOutput(BaseModel):

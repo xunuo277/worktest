@@ -1,14 +1,21 @@
 import os
+import tempfile
+
 import requests
-import uuid
 import chardet
 from io import BytesIO
-from typing import Literal,Callable, Any, Optional,Union
-from pydantic import BaseModel, Field, field_validator,PrivateAttr,ConfigDict
+from typing import Literal, Any, Optional, Union
+from pydantic import BaseModel, Field, PrivateAttr, ConfigDict
 from urllib.parse import urlparse
 from pptx import Presentation
 
-MAX_FILE_SIZE = 100 * 1024 * 1024
+# 单文件大小上限，可用环境变量覆盖（默认 100MB）
+MAX_FILE_SIZE = int(os.getenv("MAX_FILE_SIZE", str(100 * 1024 * 1024)))
+# 部分 CDN/对象存储会拦截无 UA 的请求
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
 
 class File(BaseModel):
     """
@@ -96,7 +103,8 @@ def infer_file_category(path_or_url: str) -> tuple[str, str]:
     return 'default', ext_with_dot
 
 class FileOps:
-    DOWNLOAD_DIR = "/tmp"
+    # 跨平台临时目录（Windows 下 "/tmp" 并不存在）
+    DOWNLOAD_DIR = tempfile.gettempdir()
 
     @staticmethod
     def _get_bytes_stream(file_obj:File) -> tuple[bytes, str]:
@@ -108,7 +116,12 @@ class FileOps:
         if file_obj.is_remote:
             try:
                 # stream=True: 此时只下载 Headers，连接保持打开，还没下载 Body
-                with requests.get(file_obj.url, stream=True, timeout=60) as resp:
+                with requests.get(
+                    file_obj.url,
+                    stream=True,
+                    timeout=60,
+                    headers={"User-Agent": DEFAULT_USER_AGENT},
+                ) as resp:
                     resp.raise_for_status()
 
                     content_length = resp.headers.get('Content-Length')
@@ -139,11 +152,11 @@ class FileOps:
             if not os.path.exists(file_obj.url):
                 raise FileNotFoundError(f"本地文件不存在: {file_obj.url}")
 
-            '''
             file_size = os.path.getsize(file_obj.url)
             if file_size > MAX_FILE_SIZE:
-                 raise Exception(f"本地文件大小 ({file_size} bytes) 超过限制 100MB")
-            '''
+                raise Exception(
+                    f"本地文件大小 ({file_size} bytes) 超过限制 {MAX_FILE_SIZE // (1024*1024)}MB"
+                )
 
             with open(file_obj.url, 'rb') as f:
                 return f.read(), ext
@@ -197,15 +210,16 @@ class FileOps:
         try:
             content, ext = FileOps._get_bytes_stream(file_obj)
 
-            if ext in ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx']:
+            if ext in ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.ppt', '.pptx']:
                 return FileOps._parse_document_bytes(file_obj, content, ext)
 
-            # 默认直接读
-            charset = chardet.detect(content)
-            if 'encoding' in charset:
-                return content.decode(charset['encoding'])
-            else:
-                return content.decode('utf-8')
+            # 默认按文本解码；chardet 识别失败时退回 utf-8 并容错替换
+            charset = chardet.detect(content) or {}
+            encoding = charset.get('encoding') or 'utf-8'
+            try:
+                return content.decode(encoding)
+            except (UnicodeDecodeError, LookupError):
+                return content.decode('utf-8', errors='replace')
 
         except Exception as e:
             return f"[FileOps Error] Failed to read content: {str(e)}"
@@ -220,13 +234,24 @@ class FileOps:
                 import pypdf
                 reader = pypdf.PdfReader(stream)
                 for page in reader.pages:
-                    text_result += page.extract_text() + "\n"
+                    text_result += (page.extract_text() or "") + "\n"
             elif ext in ['.docx', '.doc']:
                 text_result = read_docx(stream)
             elif ext in ['.xlsx', '.xls', '.csv']:
                 import pandas as pd
                 if ext == '.csv':
-                    df = pd.read_csv(stream)
+                    # 国内业务数据常见 GBK 编码，先 utf-8 再回退 gb18030
+                    df = None
+                    for encoding in ("utf-8-sig", "gb18030"):
+                        try:
+                            stream.seek(0)
+                            df = pd.read_csv(stream, encoding=encoding)
+                            break
+                        except (UnicodeDecodeError, pd.errors.ParserError):
+                            continue
+                    if df is None:
+                        stream.seek(0)
+                        df = pd.read_csv(stream, encoding="utf-8", errors="replace")
                 else:
                     df = pd.read_excel(stream)
                 text_result = df.to_string()
