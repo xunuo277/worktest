@@ -1,20 +1,36 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# ---- Node / 前端产物 ----
 node_modules
 dist
+/vendor
+
+# ---- 本地环境与密钥（不要提交） ----
+.env
+.env.*
+!.env.example
+
+# ---- 编辑器 / 系统 ----
 .DS_Store
 *.swp
-.git/*
-__pycache__/
-*.pyc
-.venv
+.idea/
+.vscode/
+
+# ---- 平台内部文件 ----
+.cozeproj/reduction
+.preview
+.codegraph
+
+# ---- 二进制与大文件（示例数据例外） ----
 *.o
 *.a
-/vendor
-*.egg-info/
-/.env
-.env
-.cozeproj/reduction
-
-# 视频文件
 *.mp4
 *.avi
 *.mov
@@ -29,27 +45,19 @@ __pycache__/
 *.f4v
 *.rmvb
 *.vob
-
-# 归档文件
 *.iso
 *.dmg
 *.rar
 *.zip
 *.gz
-
-# 文档类也默认加入
 *.pdf
-*.docx
 *.doc
-*.xlsx
+*.docx
 *.xls
+*.xlsx
 *.ppt
 *.pptx
-*.xlsx
 *.csv
 
-# Preview files
-.preview
-
-# CodeGraph index
-.codegraph
+# 示例数据需要入库，供 README 与测试使用
+!examples/*.csv
