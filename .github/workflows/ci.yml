@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 语法检查
+        run: python -m compileall -q src
+
+      - name: 安装测试依赖
+        # 只跑纯逻辑单测，不安装 LangChain / 平台 SDK，保证 CI 快且稳定
+        run: python -m pip install --quiet pytest
+
+      - name: 运行单元测试
+        run: python -m pytest tests -q
